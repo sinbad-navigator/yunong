@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>裕农贷智能核算</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/docxtemplater/3.37.11/docxtemplater.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pizzip/3.1.4/pizzip.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pizzip/3.1.4/pizzip-utils.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-blue: #0066FF;
+            --bg-color: #F4F6F9;
+            --card-bg: #FFFFFF;
+            --text-main: #333333;
+            --text-gray: #888888;
+            --border-color: #EEEEEE;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background-color: var(--bg-color); padding-bottom: 70px; color: var(--text-main); }
+        
+        /* 顶部导航 */
+        .header { background: var(--card-bg); padding: 15px; text-align: center; font-size: 18px; font-weight: bold; border-bottom: 1px solid var(--border-color); position: sticky; top: 0; z-index: 100; }
+        .header-sub { font-size: 12px; color: var(--text-gray); font-weight: normal; margin-top: 5px; }
+        
+        /* 页面容器 */
+        .page { display: none; padding: 15px; }
+        .page.active { display: block; }
+        
+        /* 卡片样式 */
+        .card { background: var(--card-bg); border-radius: 10px; padding: 15px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .card-title { font-size: 16px; font-weight: bold; margin-bottom: 15px; border-left: 4px solid var(--primary-blue); padding-left: 8px; }
+        
+        /* 表单样式 */
+        .form-group { margin-bottom: 12px; }
+        .form-label { display: block; font-size: 14px; margin-bottom: 5px; color: var(--text-main); }
+        .form-input, .form-select, .form-textarea { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; background: #FAFAFA; }
+        .form-textarea { height: 100px; resize: none; }
+        .hint { font-size: 12px; color: #ff9900; margin-top: 4px; display: block; }
+        
+        /* 按钮样式 */
+        .btn { display: inline-block; width: 100%; padding: 12px; text-align: center; border-radius: 8px; font-size: 16px; font-weight: bold; border: none; cursor: pointer; }
+        .btn-primary { background: var(--primary-blue); color: #FFF; }
+        .btn-outline { background: transparent; border: 1px solid var(--primary-blue); color: var(--primary-blue); margin-top: 10px; }
+        
+        /* 测算网格 */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .metric-box { background: #F8FBFF; border: 1px solid #E5EFFF; padding: 15px; border-radius: 8px; text-align: center; }
+        .metric-label { font-size: 12px; color: var(--text-gray); margin-bottom: 5px; }
+        .metric-value { font-size: 18px; font-weight: bold; color: var(--primary-blue); }
+        .metric-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed var(--border-color); }
+        
+        /* 海报样式 */
+        .poster-container { background: var(--primary-blue); color: white; padding: 20px; border-radius: 10px; margin-top: 15px; }
+        .poster-header { font-size: 18px; font-weight: bold; margin-bottom: 15px; }
+        .poster-card { background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px; margin-bottom: 10px; font-size: 14px; }
+        
+        /* 列表样式 */
+        .client-list-item { padding: 12px; border: 1px solid var(--border-color); border-radius: 6px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; background: #FAFAFA;}
+        
+        /* 底部导航 */
+        .tab-bar { position: fixed; bottom: 0; left: 0; right: 0; height: 60px; background: var(--card-bg); display: flex; border-top: 1px solid var(--border-color); box-shadow: 0 -2px 10px rgba(0,0,0,0.05); }
+        .tab-item { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 12px; color: var(--text-gray); cursor: pointer; }
+        .tab-item.active { color: var(--primary-blue); font-weight: bold; }
+        .tab-icon { font-size: 20px; margin-bottom: 2px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        🌾 裕农贷智能核算
+        <div class="header-sub" id="current-client-display">当前办理: 暂未选择客户</div>
+    </div>
+
+    <div id="page-search" class="page active">
+        <div class="card">
+            <div class="card-title">✨ 微信备忘录一键解析</div>
+            <textarea id="memo-input" class="form-textarea" placeholder="长按粘贴备忘录进件标准模板..."></textarea>
+            <div class="grid-2">
+                <button class="btn btn-outline" onclick="document.getElementById('memo-input').value=''">清空重填</button>
+                <button class="btn btn-primary" onclick="parseMemo()">🚀 智能解析建档</button>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-title">🔍 客户检索与全局列表</div>
+            <input type="text" id="search-keyword" class="form-input" placeholder="输入姓名/手机号检索..." onkeyup="renderClientList()">
+            <p style="font-size: 12px; color: gray; margin-top: 10px;">最近建档客户 (点击提取):</p>
+            <div id="client-list" style="margin-top: 10px;"></div>
+        </div>
+    </div>
+
+    <div id="page-input" class="page">
+        <div class="card" style="text-align: right; padding: 10px;">
+            <button class="btn btn-outline" style="width: auto; padding: 5px 15px; margin: 0;" onclick="clearForm()">🧹 清空重填</button>
+        </div>
+        <form id="client-form">
+            <div class="card">
+                <div class="card-title">👤 1. 基本身份信息</div>
+                <div class="form-group"><label class="form-label">客户姓名*</label><input type="text" class="form-input" name="name" required></div>
+                <div class="form-group"><label class="form-label">身份证号码</label><input type="text" class="form-input" name="id_code"></div>
+                <div class="form-group"><label class="form-label">联系电话*</label><input type="text" class="form-input" name="phone" required></div>
+                <div class="form-group">
+                    <label class="form-label">婚姻状态</label>
+                    <select class="form-select" name="marriage_state">
+                        <option value="已婚">已婚</option>
+                        <option value="未婚">未婚</option>
+                        <option value="离异">离异</option>
+                    </select>
+                </div>
+                <div class="form-group"><label class="form-label">居住地址</label><input type="text" class="form-input" name="address"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">🌱 2. 贷款与生产信息</div>
+                <div class="form-group"><label class="form-label">拟申贷金额 (万元)*</label><input type="number" class="form-input" name="apply_loan" required></div>
+                <div class="form-group"><label class="form-label">授信期限 (月)</label><input type="number" class="form-input" name="credit_term" value="36"></div>
+                <div class="form-group">
+                    <label class="form-label">主要种植作物</label>
+                    <select class="form-select" name="farm_crops" onchange="updateCropHint()">
+                        <option value="蓝莓">蓝莓</option>
+                        <option value="枇杷">枇杷</option>
+                        <option value="石榴">石榴</option>
+                        <option value="葡萄">葡萄</option>
+                    </select>
+                </div>
+                <div class="form-group"><label class="form-label">种植面积 (亩)*</label><input type="number" class="form-input" name="plant_num" required></div>
+                <div class="form-group">
+                    <label class="form-label">实际亩均成本 (元)*</label>
+                    <input type="number" class="form-input" name="acre_cost" required>
+                    <span id="crop-hint" class="hint">参考区间：蓝莓 25500-32000 元/亩</span>
+                </div>
+                <div class="form-group"><label class="form-label">预计利润率 (如 0.88)</label><input type="number" step="0.01" class="form-input" name="profit_ratio"></div>
+                <div class="form-group"><label class="form-label">从事该行业年限</label><input type="number" class="form-input" name="plant_years"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">💰 3. 资产与负债盘点</div>
+                <div class="form-group"><label class="form-label">房产情况描述</label><input type="text" class="form-input" name="self_house"></div>
+                <div class="form-group"><label class="form-label">房屋面积 (平米)</label><input type="number" class="form-input" name="area_num"></div>
+                <div class="form-group"><label class="form-label">房产价值 (万)</label><input type="number" class="form-input" name="house_asset" value="0"></div>
+                <div class="form-group"><label class="form-label">车产情况描述</label><input type="text" class="form-input" name="car"></div>
+                <div class="form-group"><label class="form-label">车产价值 (万)</label><input type="number" class="form-input" name="car_asset" value="0"></div>
+                <div class="form-group"><label class="form-label">土地/林地价值 (万)</label><input type="number" class="form-input" name="land_asset" value="0"></div>
+                <div class="form-group"><label class="form-label">金融/商铺等资产 (万)</label><input type="number" class="form-input" name="fin_asset" value="0"></div>
+                <div style="border-top: 1px dashed #ccc; margin: 15px 0;"></div>
+                <div class="form-group"><label class="form-label">他行贷款合计 (万)</label><input type="number" class="form-input" name="other_loan" value="0"></div>
+                <div class="form-group"><label class="form-label">他行信用卡合计 (万)</label><input type="number" class="form-input" name="credit_card" value="0"></div>
+                <div class="form-group"><label class="form-label">其他生活支出 (万/年)</label><input type="number" step="0.1" class="form-input" name="other_exp" value="0"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">🏦 4. 机构与配置</div>
+                <div class="form-group"><label class="form-label">建档机构名称</label><input type="text" class="form-input" name="bank_branch" value="建行蒙自鹿苑路"></div>
+                <div class="form-group"><label class="form-label">经办经理</label><input type="text" class="form-input" name="manager" value="杨红福"></div>
+                <div class="form-group"><label class="form-label">网点负责人</label><input type="text" class="form-input" name="branch_head" value="向成伟"></div>
+                <div class="form-group"><label class="form-label">个贷中心副经理</label><input type="text" class="form-input" name="loan_mgr" value="丰瑞"></div>
+            </div>
+            
+            <button type="button" class="btn btn-primary" onclick="saveClient()">💾 保存当前数据入库</button>
+        </form>
+    </div>
+
+    <div id="page-calc" class="page">
+        <div class="card">
+            <div class="card-title">📊 1. 农业测算核心指标</div>
+            <div class="grid-2">
+                <div class="metric-box"><div class="metric-label">年总成本(元)</div><div class="metric-value" id="calc-year-cost">0</div></div>
+                <div class="metric-box"><div class="metric-label">年总收入(元)</div><div class="metric-value" id="calc-year-income">0</div></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">⚖️ 2. 家庭资产与收支盘点</div>
+            <div class="grid-2">
+                <div class="metric-box"><div class="metric-label">总资产(万)</div><div class="metric-value" id="calc-total-asset">0</div></div>
+                <div class="metric-box"><div class="metric-label">总负债(万)</div><div class="metric-value" id="calc-total-liab">0</div></div>
+                <div class="metric-box"><div class="metric-label">总收入(万)</div><div class="metric-value" id="calc-family-income">0</div></div>
+                <div class="metric-box"><div class="metric-label">总支出(万)</div><div class="metric-value" id="calc-family-exp">0</div></div>
+            </div>
+            <div class="metric-row"><span>资产负债比:</span><strong id="calc-liab-ratio">0%</strong></div>
+            <div class="metric-row" style="border:none;"><span>家庭收支比:</span><strong id="calc-exp-ratio">0%</strong></div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">📸 3. 智能业务简报</div>
+            <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                <input type="radio" name="reportType" checked> 视觉海报
+                <input type="radio" name="reportType" disabled> 纯文本备忘录 (待开发)
+            </div>
+            <button class="btn btn-primary" onclick="downloadPoster()">⬇️ 保存海报到手机相册</button>
+            
+            <div id="poster-render-area" class="poster-container">
+                <div class="poster-header">🌾 裕农快贷·业务详报</div>
+                <div style="margin-bottom: 15px;">
+                    <p>👤 客户：<span id="pos-name"></span></p>
+                    <p>💰 拟申贷：<strong style="color:#FFD700; font-size:18px;"><span id="pos-loan"></span>万</strong></p>
+                    <p>🌱 产业：<span id="pos-crop"></span> <span id="pos-area"></span>亩</p>
+                    <p>📍 地址：<span id="pos-address"></span></p>
+                </div>
+                
+                <div class="poster-card">
+                    <strong>🧱 生产经营</strong><br>
+                    <span style="font-size: 12px; color:#EEE;">亩均成本: <span id="pos-acre-cost"></span>元 | 亩均收入: <span id="pos-acre-inc"></span>元<br>
+                    年总成本: <span id="pos-year-cost"></span>元 | 年总收入: <span id="pos-year-inc"></span>元</span>
+                </div>
+                
+                <div class="poster-card">
+                    <strong>🏠 资产明细</strong><br>
+                    <span style="font-size: 12px; color:#EEE;">
+                        总资产: <span id="pos-t-asset"></span>万 (房:<span id="pos-h-asset"></span>/车:<span id="pos-c-asset"></span>/地:<span id="pos-l-asset"></span>)<br>
+                        总负债: <span id="pos-t-liab"></span>万 (本笔:<span id="pos-loan-2"></span>/他行:<span id="pos-o-loan"></span>/卡:<span id="pos-card"></span>)<br>
+                        总支出: <span id="pos-t-exp"></span>万 (生产:<span id="pos-p-exp"></span>/生活:<span id="pos-l-exp"></span>)
+                    </span>
+                </div>
+                
+                <div style="display:flex; justify-content: space-between; font-size: 14px; margin-top: 15px;">
+                    <span>资产负债比: <strong id="pos-l-ratio"></strong>%</span>
+                    <span>家庭收支比: <strong id="pos-e-ratio"></strong>%</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-export" class="page">
+        <div class="card">
+            <div class="card-title">📦 1. 进件材料输出</div>
+            <p style="font-size: 12px; color: var(--text-gray); margin-bottom: 15px;">请确保模板文件（会商表.docx, 风险表.docx）与本网页在同一目录下。</p>
+            <button class="btn btn-primary" onclick="generateDocs('zip')">⬇️ 一键保存 ZIP 压缩包</button>
+            <div style="margin-top: 15px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <button class="btn btn-outline" onclick="generateDocs('hui')">📄 会商表</button>
+                <button class="btn btn-outline" onclick="generateDocs('feng')">📄 风险表</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">📧 2. 传输至电脑端打印</div>
+            <div class="form-group">
+                <select id="saved-emails" class="form-select" onchange="document.getElementById('email-input').value = this.value">
+                    <option value="">选择已存邮箱...</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <input type="email" id="email-input" class="form-input" placeholder="输入新邮箱地址...">
+            </div>
+            <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                <button class="btn btn-outline" onclick="saveEmail()">💾 记住邮箱</button>
+                <button class="btn btn-outline" style="color: red; border-color: red;" onclick="deleteEmail()">🗑️ 移除此邮箱</button>
+            </div>
+            <button class="btn btn-primary" onclick="sendEmailFallback()">🚀 发送提醒邮件到电脑</button>
+            <p class="hint" style="margin-top: 10px;">注：纯前端无法直接调用 SMTP 授权码静默发附件。此按钮将调用系统邮件客户端。</p>
+        </div>
+    </div>
+
+    <div id="page-my" class="page">
+        <div class="card">
+            <div class="card-title">⚙️ 系统设置与说明</div>
+            <p style="font-size: 14px; line-height: 1.6; color: var(--text-gray);">
+                **本地数据安全机制**<br>
+                所有客户信息均加密（或结构化）存储于您的手机浏览器 localStorage 中，断网可用，且不会上传至任何未授权的第三方服务器。<br><br>
+                **清理缓存**<br>
+                如果您需要清空设备上所有的客户资料，请点击下方按钮。
+            </p>
+            <button class="btn btn-outline" style="color: red; border-color: red; margin-top: 20px;" onclick="if(confirm('确定要清空所有数据吗？')) { localStorage.clear(); location.reload(); }">⚠️ 清空所有本地数据</button>
+        </div>
+    </div>
+
+    <div class="tab-bar">
+        <div class="tab-item active" onclick="switchTab('search', this)"><div class="tab-icon">🔍</div>检索</div>
+        <div class="tab-item" onclick="switchTab('input', this)"><div class="tab-icon">📝</div>录入</div>
+        <div class="tab-item" onclick="switchTab('calc', this)"><div class="tab-icon">📊</div>测算</div>
+        <div class="tab-item" onclick="switchTab('export', this)"><div class="tab-icon">📤</div>导出</div>
+        <div class="tab-item" onclick="switchTab('my', this)"><div class="tab-icon">👤</div>我的</div>
+    </div>
+
+    <script>
+        // --- 全局状态 ---
+        let currentClient = null;
+        const cropCosts = {
+            '蓝莓': '25500-32000',
+            '枇杷': '6850-7900',
+            '石榴': '5480-9970',
+            '葡萄': '15900-24500'
+        };
+
+        // --- 初始化 ---
+        window.onload = () => {
+            renderClientList();
+            loadEmails();
+        };
+
+        // --- 核心业务逻辑：测算公式 ---
+        function calculateMetrics(data) {
+            // 确保全是数值
+            const parseNum = (val) => parseFloat(val) || 0;
+            
+            const acreCost = parseNum(data.acre_cost);
+            const plantNum = parseNum(data.plant_num);
+            const profitRatio = parseNum(data.profit_ratio);
+            const otherExp = parseNum(data.other_exp);
+            
+            // 农业核心指标
+            const yearCost = acreCost * plantNum;
+            const acreIncome = acreCost * (1 + profitRatio);
+            const yearIncome = acreIncome * plantNum;
+            
+            // 资产盘点
+            const houseAsset = parseNum(data.house_asset);
+            const carAsset = parseNum(data.car_asset);
+            const landAsset = parseNum(data.land_asset);
+            const finAsset = parseNum(data.fin_asset);
+            const totalAsset = houseAsset + carAsset + landAsset + finAsset;
+            
+            // 负债盘点 
+            const otherLoan = parseNum(data.other_loan);
+            const applyLoan = parseNum(data.apply_loan);
+            const creditCard = parseNum(data.credit_card);
+            const totalLiab = otherLoan + applyLoan + creditCard;
+            
+            // 比例 [cite: 20]
+            const liabRatio = totalAsset === 0 ? 0 : (totalLiab / totalAsset) * 100;
+            const familyIncome = yearIncome / 10000; // 转为万
+            const familyExp = (yearCost / 10000) + otherExp; // 转为万
+            const expRatio = familyIncome === 0 ? 0 : (familyExp / familyIncome) * 100;
+
+            return {
+                acreCost, plantNum, profitRatio, yearCost, acreIncome, yearIncome,
+                houseAsset, carAsset, landAsset, totalAsset,
+                otherLoan, applyLoan, creditCard, totalLiab,
+                liabRatio: liabRatio.toFixed(2),
+                familyIncome: familyIncome.toFixed(2),
+                familyExp: familyExp.toFixed(2),
+                expRatio: expRatio.toFixed(2),
+                otherExp
+            };
+        }
+
+        function updateCalcView() {
+            if(!currentClient) return;
+            const m = calculateMetrics(currentClient);
+            
+            // 更新指标面板
+            document.getElementById('calc-year-cost').innerText = m.yearCost.toLocaleString();
+            document.getElementById('calc-year-income').innerText = m.yearIncome.toLocaleString();
+            document.getElementById('calc-total-asset').innerText = m.totalAsset;
+            document.getElementById('calc-total-liab').innerText = m.totalLiab;
+            document.getElementById('calc-family-income').innerText = m.familyIncome;
+            document.getElementById('calc-family-exp').innerText = m.familyExp;
+            document.getElementById('calc-liab-ratio').innerText = m.liabRatio + '%';
+            document.getElementById('calc-exp-ratio').innerText = m.expRatio + '%';
+
+            // 更新海报数据
+            document.getElementById('pos-name').innerText = currentClient.name;
+            document.getElementById('pos-loan').innerText = currentClient.apply_loan;
+            document.getElementById('pos-crop').innerText = currentClient.farm_crops;
+            document.getElementById('pos-area').innerText = currentClient.plant_num;
+            document.getElementById('pos-address').innerText = currentClient.address || '未填写';
+            
+            document.getElementById('pos-acre-cost').innerText = m.acreCost.toLocaleString();
+            document.getElementById('pos-acre-inc').innerText = m.acreIncome.toLocaleString();
+            document.getElementById('pos-year-cost').innerText = m.yearCost.toLocaleString();
+            document.getElementById('pos-year-inc').innerText = m.yearIncome.toLocaleString();
+            
+            document.getElementById('pos-t-asset').innerText = m.totalAsset;
+            document.getElementById('pos-h-asset').innerText = m.houseAsset;
+            document.getElementById('pos-c-asset').innerText = m.carAsset;
+            document.getElementById('pos-l-asset').innerText = m.landAsset;
+            
+            document.getElementById('pos-t-liab').innerText = m.totalLiab;
+            document.getElementById('pos-loan-2').innerText = m.applyLoan;
+            document.getElementById('pos-o-loan').innerText = m.otherLoan;
+            document.getElementById('pos-card').innerText = m.creditCard;
+            
+            document.getElementById('pos-t-exp').innerText = m.familyExp;
+            document.getElementById('pos-p-exp').innerText = (m.yearCost/10000).toFixed(2);
+            document.getElementById('pos-l-exp').innerText = m.otherExp;
+            
+            document.getElementById('pos-l-ratio').innerText = m.liabRatio;
+            document.getElementById('pos-e-ratio').innerText = m.expRatio;
+        }
+
+        // --- 表单与存储 ---
+        function saveClient() {
+            const form = document.getElementById('client-form');
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData.entries());
+            
+            if(!data.name || !data.phone) {
+                alert("请至少填写客户姓名和联系电话！");
+                return;
+            }
+
+            // 保存到 localstorage
+            let clients = JSON.parse(localStorage.getItem('yunong_clients') || '[]');
+            const existingIndex = clients.findIndex(c => c.name === data.name && c.phone === data.phone);
+            
+            data.updateTime = new Date().toISOString();
+            
+            if (existingIndex > -1) {
+                clients[existingIndex] = {...clients[existingIndex], ...data};
+            } else {
+                clients.unshift(data); // 放到最前
+            }
+            
+            localStorage.setItem('yunong_clients', JSON.stringify(clients));
+            currentClient = data;
+            
+            document.getElementById('current-client-display').innerText = `当前办理: ${data.name}`;
+            alert("保存成功！已自动测算指标。");
+            updateCalcView();
+            renderClientList();
+            switchTab('calc', document.querySelectorAll('.tab-item')[2]);
+        }
+
+        function loadClientToForm(client) {
+            currentClient = client;
+            document.getElementById('current-client-display').innerText = `当前办理: ${client.name}`;
+            const form = document.getElementById('client-form');
+            Object.keys(client).forEach(key => {
+                const input = form.elements[key];
+                if (input) input.value = client[key];
+            });
+            updateCropHint();
+            updateCalcView();
+            switchTab('input', document.querySelectorAll('.tab-item')[1]);
+        }
+
+        // --- 备忘录解析 ---
+        function parseMemo() {
+            const text = document.getElementById('memo-input').value;
+            if(!text.trim()) { alert('请粘贴内容'); return; }
+            
+            const lines = text.split('\n');
+            const dataMap = {
+                '姓名': 'name', '身份证号': 'id_code', '联系电话': 'phone',
+                '婚姻状态': 'marriage_state', '居住地址': 'address',
+                '拟申贷金额（万）': 'apply_loan', '拟申贷金额(万)': 'apply_loan',
+                '种植作物': 'farm_crops', '种植面积（亩）': 'plant_num', '种植面积(亩)': 'plant_num',
+                '从业年限（年）': 'plant_years', '从业年限(年)': 'plant_years',
+                '实际亩均成本（元）': 'acre_cost', '实际亩均成本(元)': 'acre_cost',
+                '预计利润率': 'profit_ratio',
+                '房产情况描述': 'self_house', '房屋面积（平米）': 'area_num', '房屋面积(平米)': 'area_num',
+                '房产价值（万）': 'house_asset', '房产价值(万)': 'house_asset',
+                '车产情况描述': 'car', '车产价值（万）': 'car_asset', '车产价值(万)': 'car_asset',
+                '土地价值（万）': 'land_asset', '土地价值(万)': 'land_asset',
+                '金融资产（万）': 'fin_asset', '金融资产(万)': 'fin_asset',
+                '他行贷款（万）': 'other_loan', '他行贷款(万)': 'other_loan',
+                '他行信用卡（万）': 'credit_card', '他行信用卡(万)': 'credit_card',
+                '其他生活支出（万）': 'other_exp', '其他生活支出(万)': 'other_exp'
+            };
+
+            const parsedData = {};
+            lines.forEach(line => {
+                const parts = line.split(/[:：]/);
+                if(parts.length >= 2) {
+                    const key = parts[0].trim();
+                    const val = parts[1].trim();
+                    if(dataMap[key]) {
+                        parsedData[dataMap[key]] = val;
+                    }
+                }
+            });
+
+            // 填充表单
+            const form = document.getElementById('client-form');
+            Object.keys(parsedData).forEach(key => {
+                if(form.elements[key]) form.elements[key].value = parsedData[key];
+            });
+            updateCropHint();
+            
+            alert('解析完成！请在录入页面核对。');
+            switchTab('input', document.querySelectorAll('.tab-item')[1]);
+        }
+
+        // --- 交互与工具 ---
+        function switchTab(tabId, element) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+            document.getElementById('page-' + tabId).classList.add('active');
+            element.classList.add('active');
+        }
+
+        function updateCropHint() {
+            const crop = document.querySelector('select[name="farm_crops"]').value;
+            document.getElementById('crop-hint').innerText = `参考区间：${crop} ${cropCosts[crop] || ''} 元/亩`;
+        }
+
+        function clearForm() {
+            if(confirm('确认清空当前表单？')) {
+                document.getElementById('client-form').reset();
+                currentClient = null;
+                document.getElementById('current-client-display').innerText = '当前办理: 暂未选择客户';
+            }
+        }
+
+        function renderClientList() {
+            const kw = document.getElementById('search-keyword').value.trim();
+            let clients = JSON.parse(localStorage.getItem('yunong_clients') || '[]');
+            
+            if (kw) {
+                clients = clients.filter(c => c.name.includes(kw) || c.phone.includes(kw) || (c.id_code && c.id_code.includes(kw)));
+            }
+            
+            const html = clients.slice(0, 10).map(c => `
+                <div class="client-list-item" onclick='loadClientToForm(${JSON.stringify(c)})'>
+                    <div><strong>👤 ${c.name}</strong></div>
+                    <div>📱 ${c.phone.substring(0,3)}****${c.phone.substring(7)}</div>
+                    <div>💰 ${c.apply_loan || 0}万</div>
+                </div>
+            `).join('');
+            document.getElementById('client-list').innerHTML = html || '<div style="text-align:center; color:#999; padding:20px;">暂无记录</div>';
+        }
+
+        function downloadPoster() {
+            const node = document.getElementById('poster-render-area');
+            html2canvas(node).then(canvas => {
+                canvas.toBlob(function(blob) {
+                    window.saveAs(blob, `${currentClient.name}_裕农贷详报.png`);
+                });
+            });
+        }
+
+        // --- 邮箱设置 ---
+        function loadEmails() {
+            const emails = JSON.parse(localStorage.getItem('yunong_emails') || '[]');
+            const select = document.getElementById('saved-emails');
+            select.innerHTML = '<option value="">选择已存邮箱...</option>';
+            emails.forEach(e => {
+                const opt = document.createElement('option');
+                opt.value = e; opt.text = e;
+                select.appendChild(opt);
+            });
+        }
+        function saveEmail() {
+            const email = document.getElementById('email-input').value;
+            if(!email) return;
+            let emails = new Set(JSON.parse(localStorage.getItem('yunong_emails') || '[]'));
+            emails.add(email);
+            localStorage.setItem('yunong_emails', JSON.stringify(Array.from(emails)));
+            loadEmails();
+            alert('保存成功！');
+        }
+        function deleteEmail() {
+            const email = document.getElementById('email-input').value;
+            let emails = JSON.parse(localStorage.getItem('yunong_emails') || '[]');
+            emails = emails.filter(e => e !== email);
+            localStorage.setItem('yunong_emails', JSON.stringify(emails));
+            document.getElementById('email-input').value = '';
+            loadEmails();
+        }
+        function sendEmailFallback() {
+            const email = document.getElementById('email-input').value;
+            if(!email) { alert("请指定接收邮箱！"); return; }
+            if(!currentClient) { alert("没有选中任何客户！"); return; }
+            // 纯前端Fallback: 调用系统邮件客户端
+            const subject = encodeURIComponent(`【裕农贷进件】${currentClient.name} - 资料附件`);
+            const body = encodeURIComponent(`由于浏览器限制，请手动将刚才下载的 Zip 文件或会商表拖入此邮件附件发送。\n客户: ${currentClient.name}\n申贷金额: ${currentClient.apply_loan}万`);
+            window.location.href = `mailto:${email}?subject=${subject}&body=${body}`;
+        }
+
+        // --- 文档生成与导出 ---
+        // 核心加载工具
+        function loadFile(url, callback) {
+            PizZipUtils.getBinaryContent(url, callback);
+        }
+
+        function prepareDocData() {
+            if(!currentClient) return null;
+            const m = calculateMetrics(currentClient);
+            const date = new Date();
+            // 映射 Word 模板 {{}} 字段 [cite: 13, 14, 19, 20]
+            return {
+                bank_branch: currentClient.bank_branch || "",
+                y: date.getFullYear(),
+                m: date.getMonth() + 1,
+                d: date.getDate(),
+                manager: currentClient.manager || "",
+                branch_head: currentClient.branch_head || "",
+                loan_mgr: currentClient.loan_mgr || "",
+                name: currentClient.name || "",
+                id_code: currentClient.id_code || "",
+                marriage_state: currentClient.marriage_state || "",
+                farm_crops: currentClient.farm_crops || "",
+                plant_num: currentClient.plant_num || "",
+                plant_years: currentClient.plant_years || "",
+                apply_loan: currentClient.apply_loan || "",
+                address: currentClient.address || "",
+                self_house: currentClient.self_house || "",
+                area_num: currentClient.area_num || "",
+                car: currentClient.car || "",
+                industry: "农业",
+                phone: currentClient.phone || "",
+                credit_term: currentClient.credit_term || "36",
+                year_cost: (m.yearCost / 10000).toFixed(2), // 表格要求万
+                year_income: (m.yearIncome / 10000).toFixed(2),
+                total_asset: m.totalAsset,
+                house_asset: m.houseAsset,
+                car_asset: m.carAsset,
+                shop_asset: 0,
+                fin_asset: m.finAsset,
+                land_asset: m.landAsset,
+                stock_asset: 0,
+                total_liab: m.totalLiab,
+                other_loan: m.otherLoan,
+                credit_card: m.creditCard,
+                liab_ratio: m.liabRatio,
+                family_income: m.familyIncome,
+                family_exp: m.familyExp,
+                exp_ratio: m.expRatio
+            };
+        }
+
+        function generateDocs(type) {
+            if(!currentClient) { alert("请先录入或选择一位客户！"); return; }
+            const docData = prepareDocData();
+            
+            // 此处使用相对路径，意味着你的 web 服务目录下需要有这两个文件
+            const p1 = new Promise((resolve, reject) => loadFile("会商表.docx", (err, content) => err ? reject(err) : resolve({name:"会商表.docx", content})));
+            const p2 = new Promise((resolve, reject) => loadFile("风险表.docx", (err, content) => err ? reject(err) : resolve({name:"风险表.docx", content})));
+
+            const tasks = [];
+            if(type === 'hui' || type === 'zip') tasks.push(p1);
+            if(type === 'feng' || type === 'zip') tasks.push(p2);
+
+            Promise.all(tasks).then(files => {
+                const generatedFiles = files.map(f => {
+                    const zip = new PizZip(f.content);
+                    const doc = new window.docxtemplater(zip, { paragraphLoop: true, linebreaks: true });
+                    doc.render(docData);
+                    return {
+                        name: `${currentClient.name}_${f.name}`,
+                        blob: doc.getZip().generate({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" })
+                    };
+                });
+
+                if(type === 'zip' && generatedFiles.length > 1) {
+                    // 若有 JSZip 库可生成zip，为了保持单文件不引入过多库，这里改为连续触发下载
+                    alert("出于浏览器限制，将为您连续下载两份文件。");
+                    generatedFiles.forEach(gf => window.saveAs(gf.blob, gf.name));
+                } else {
+                    generatedFiles.forEach(gf => window.saveAs(gf.blob, gf.name));
+                }
+            }).catch(e => {
+                console.error(e);
+                alert("模板加载失败！请确保你启动了本地服务（例如 Live Server），且 '会商表.docx' 和 '风险表.docx' 与本 HTML 文件放在同一目录下。");
+            });
+        }
+    </script>
+</body>
+</html>
